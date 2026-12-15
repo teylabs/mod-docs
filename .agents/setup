@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Prepares an orb to build the docs and run verify/ (see verify/README.md).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() { printf '\n== %s (%ss)\n' "$1" "$SECONDS"; }
+
+# Debian 13 ships PHP 8.4. Node comes with the orb image.
+packages=(php8.4-cli php8.4-mbstring php8.4-sqlite3 php8.4-xml php8.4-curl php8.4-zip php8.4-intl
+    composer git rsync perl zsh unzip)
+missing=()
+for package in "${packages[@]}"; do
+    dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+    step "apt-get install ${missing[*]}"
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+fi
+
+command -v node > /dev/null || { echo 'Node is missing from the orb image' >&2; exit 1; }
+
+step 'npm ci'
+npm ci --no-audit --no-fund
+
+step 'done'
+php -v | head -1
+composer --version 2>/dev/null | head -1
+node -v

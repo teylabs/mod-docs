@@ -90,11 +90,13 @@ doc_tree() { "$PHP" "$VERIFY/docs.php" tree "$PAGE" "$1" text "${2:-1}" "$APP"; 
 doc_config() {
     local code
     code=$(doc_block "$1" php "${2:-1}") || return
+    # The autoloader defines env(), which the published config calls.
     CODE=$code "$PHP" -r '
+        require $argv[2]."/vendor/autoload.php";
         $f=$argv[1]; $config=require $f;
         $fragment=eval("return [".getenv("CODE")."]; ");
         file_put_contents($f,"<?php\n\nreturn ".var_export(array_replace_recursive($config,$fragment),true).";\n");
-    ' "$APP/config/mod.php"
+    ' "$APP/config/mod.php" "$APP"
 }
 
 # Load generated classes in a fresh PHP process, without Artisan swallowing errors.
